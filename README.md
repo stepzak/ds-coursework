@@ -5,6 +5,7 @@ EDA отзывов Sentiment Labelled Sentences и сегментации Oxford
 - [Отзывы: 17 пунктов EDA](notebooks/01_sentiment_eda.ipynb).
 - [Животные: 25 пунктов EDA](notebooks/02_pets_eda.ipynb).
 - [Ручная разметка, метрики и обогащение](notebooks/03_handmade_enrichment.ipynb).
+- [Синтетические отзывы: генерация в Colab](notebooks/04_synthetic-sentiment.ipynb).
 
 
 Данные: [скачать архив с Google Диска](https://drive.google.com/file/d/1UkZYZuKj3Q1VsWBcxfiCoP-jdbSye6KJ/view?usp=sharing). Если доступ ограничен, скачайте файл через Google-аккаунт, которому предоставлен доступ. Затем выполните восстановление из локального архива командой ниже.
