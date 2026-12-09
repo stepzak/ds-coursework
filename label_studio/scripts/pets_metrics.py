@@ -2,7 +2,7 @@ import argparse
 import numpy as np
 import pandas as pd
 from PIL import Image
-from annotation_io import ROOT, LS, load_pair, pet_mask, image_filename, skipped, write_json
+from annotation_io import ROOT, LS, load_pair, pet_mask, image_filename, skipped, annotation, write_json
 
 
 def class_counts(first, second, class_id):
@@ -17,6 +17,8 @@ def calculate(stage='fixed', export_masks=False):
     first, second = load_pair('pets', stage)
     rows, objects = [], []
     destination = ROOT / 'data/processed/handmade/masks'
+    if stage == 'full':
+        destination /= 'full'
     if export_masks:
         for name in ['annotator_1', 'annotator_2', 'agreement']:
             (destination / name).mkdir(parents=True, exist_ok=True)
@@ -27,7 +29,20 @@ def calculate(stage='fixed', export_masks=False):
         with Image.open(LS / 'images' / image_filename(first[key])) as image:
             image.load()
             size = image.size
-        a, b = pet_mask(first[key], size), pet_mask(second[key], size)
+        try:
+            a, b = pet_mask(first[key], size), pet_mask(second[key], size)
+        except ValueError as error:
+            if stage != 'full':
+                raise
+            comments = [text for task in [first[key], second[key]]
+                        for result in annotation(task)['result'] if result['type'] == 'textarea'
+                        for text in result['value'].get('text', [])]
+            non_animal = any(text.strip().casefold() == 'toy' for text in comments)
+            objects.append({'object_id': key,
+                            'status': 'excluded_non_animal' if non_animal else 'review_required',
+                            'width': size[0], 'height': size[1],
+                            'reason': str(error), 'comment': '; '.join(comments)})
+            continue
         disagreements = a != b
         objects.append({'object_id': key, 'status': 'accepted', 'width': size[0], 'height': size[1],
                         'pixel_agreement': float((~disagreements).mean()),
@@ -39,8 +54,8 @@ def calculate(stage='fixed', export_masks=False):
                          'iou': intersection / union if union else np.nan,
                          'dice': 2 * intersection / total if total else np.nan})
         if export_masks:
-            if stage != 'fixed':
-                raise ValueError('Export training masks from fixed only')
+            if stage not in {'fixed', 'full'}:
+                raise ValueError('Export training masks from fixed or full only')
             agreement = np.where(disagreements, 255, a).astype(np.uint8)
             for name, mask in [('annotator_1', a), ('annotator_2', b), ('agreement', agreement)]:
                 Image.fromarray(mask).save(destination / name / f'{key}.png')
@@ -59,16 +74,19 @@ def calculate(stage='fixed', export_masks=False):
                'pixel_agreement_mean': float(audit.pixel_agreement.mean()),
                'uncertain_fraction_pooled': float(audit.uncertain_pixels.sum() / audit.pixels.sum()),
                'aggregation': 'mean over image/class pairs with nonempty union; both absent excluded'}
+    if stage == 'full':
+        summary['excluded_non_animal'] = int((audit.status == 'excluded_non_animal').sum())
+        summary['excluded_review_required'] = int((audit.status == 'review_required').sum())
     return summary, per_class, audit
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--stage', choices=['initial', 'fixed'], default='fixed')
+    parser.add_argument('--stage', choices=['initial', 'fixed', 'full'], default='fixed')
     parser.add_argument('--export-masks', action='store_true')
     args = parser.parse_args()
-    if args.export_masks and args.stage != 'fixed':
-        parser.error('--export-masks is available for fixed only')
+    if args.export_masks and args.stage not in {'fixed', 'full'}:
+        parser.error('--export-masks is available for fixed/full only')
     summary, per_class, audit = calculate(args.stage, args.export_masks)
     output = LS / 'annotations/metrics' / args.stage
     write_json(summary, output / 'pets_summary.json')

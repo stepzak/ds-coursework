@@ -29,7 +29,7 @@ _____
 | The app crashes every time I open it. | 0 |
 | The app has a dark theme. | Пропустить: факт без оценки |
 | Great sound, terrible controls. | Пропустить: равнозначные оценки |
-| The controls are awkward, but I still recommend this player. | 1: явный итог |№
+| The controls are awkward, but I still recommend this player. | 1: явный итог |
 
 
 [Задания и инструкция Label Studio](../label_studio/).

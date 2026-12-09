@@ -38,11 +38,14 @@ def index_tasks(path, kind):
 
 
 def load_pair(kind, stage='fixed'):
-    if kind not in {'pets', 'sentiment'} or stage not in {'initial', 'fixed'}:
+    if kind not in {'pets', 'sentiment'} or stage not in {'initial', 'fixed', 'full'} or (stage == 'full' and kind != 'pets'):
         raise ValueError((kind, stage))
     suffix = '-fixed' if stage == 'fixed' else ''
-    pair = [index_tasks(LS / f'annotations/{stage}/{kind}-{n}{suffix}.json', kind) for n in [1, 2]]
-    tasks = index_tasks(LS / f'{kind}_tasks.json', kind)
+    filenames = [f'{kind}-full-{n}.json' if stage == 'full' else f'{kind}-{n}{suffix}.json'
+                 for n in [1, 2]]
+    pair = [index_tasks(LS / 'annotations' / stage / name, kind) for name in filenames]
+    task_file = f'{kind}_tasks_full.json' if stage == 'full' else f'{kind}_tasks.json'
+    tasks = index_tasks(LS / task_file, kind)
     if set(pair[0]) != set(pair[1]) or set(pair[0]) != set(tasks):
         raise ValueError('The two exports and task list must contain the same object IDs')
     for key in tasks:
@@ -77,7 +80,6 @@ def sentiment_label(task):
 
 
 def decode_rle(rle, width, height):
-    """Decode LS's packed bit stream to RGBA; check bounds before allocation."""
     if not rle or any(not isinstance(v, int) or not 0 <= v <= 255 for v in rle):
         raise ValueError('RLE must be a nonempty byte list')
     bits = ''.join(format(value, '08b') for value in rle)
