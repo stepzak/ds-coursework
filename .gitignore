@@ -26,3 +26,14 @@ data/processed/pets_masks/
 *.egg-info/
 # Derived from versioned Label Studio RLE exports
 data/processed/handmade/masks/
+
+# Dataset delivery: files remain local and are distributed as a separate archive.
+/data/*
+!/data/sources.json
+/label_studio/images/
+/label_studio/annotations/
+/label_studio/manifest.json
+/label_studio/*_tasks*.json
+/reports/tables/
+*.tar.gz
+*.zip
