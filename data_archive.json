@@ -1,0 +1,26 @@
+{
+  "filename": "frameworks-coursework-data-v2.tar.gz",
+  "format": "tar.gz",
+  "sha256": "30cd5221c67cad7aa0e71683bdd21cc62d5d631663fe76d51239855a4bbd5986",
+  "bytes": 882857327,
+  "files": 33904,
+  "unpacked_bytes": 913495916,
+  "download_url": "https://drive.google.com/file/d/1UkZYZuKj3Q1VsWBcxfiCoP-jdbSye6KJ/view?usp=sharing",
+  "folders": [
+    "data/raw/images",
+    "data/raw/annotations",
+    "data/raw/sentiment",
+    "data/processed",
+    "label_studio/images",
+    "label_studio/annotations",
+    "reports/tables"
+  ],
+  "files_at_root": [
+    "data/sources.json",
+    "label_studio/manifest.json",
+    "label_studio/pets_tasks.json",
+    "label_studio/pets_tasks_full.json",
+    "label_studio/sentiment_tasks.json",
+    "label_studio/PHOTO_ATTRIBUTION.md"
+  ]
+}

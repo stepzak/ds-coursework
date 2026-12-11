@@ -1,41 +1,54 @@
 # Курсовая работа
 
-EDA по плану из журнала работ:
+EDA отзывов Sentiment Labelled Sentences и сегментации Oxford-IIIT Pet, ручное обогащение реальными данными и проверка двух аннотаторов.
 
-- [Отзывы: 17 пунктов](notebooks/01_sentiment_eda.ipynb).
-- [Сегментация животных: 25 пунктов](notebooks/02_pets_eda.ipynb).
+- [Отзывы: 17 пунктов EDA](notebooks/01_sentiment_eda.ipynb).
+- [Животные: 25 пунктов EDA](notebooks/02_pets_eda.ipynb).
+- [Ручная разметка, метрики и обогащение](notebooks/03_handmade_enrichment.ipynb).
 
 
-## Запуск
+Данные: [скачать архив с Google Диска](https://drive.google.com/file/d/1UkZYZuKj3Q1VsWBcxfiCoP-jdbSye6KJ/view?usp=sharing). Если доступ ограничен, скачайте файл через Google-аккаунт, которому предоставлен доступ. Затем выполните восстановление из локального архива командой ниже.
 
 ```bash
 python -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
+python scripts/data_archive.py restore /path/to/frameworks-coursework-data-v2.tar.gz
 ```
 
-Исходные данные уже находятся в `data/raw/`: три TXT в `sentiment/sentiment labelled sentences/`, изображения в `images/`, аннотации в `annotations/`. Архивы и их происхождение сохранены в `data/sources.json`.
+## Состав архива
 
-Необходимые результаты сохраняются в `data/processed/`: разбиения отзывов, разбиения животных, кандидаты близких изображений и PNG-маски. Графики и статистика отображаются в ноутбуках.
+| Каталог | Содержание |
+|---|---|
+| data/raw/images/, data/raw/annotations/ | Oxford: исходные фото, маски и официальные списки |
+| data/raw/sentiment/ | Исходные отзывы UCI |
+| data/processed/ | CSV-разбиения, исходные и обогащённые наборы, PNG-маски |
+| label_studio/images/ | 116 собранных фотографий |
+| label_studio/annotations/ | Исторические initial/fixed, полные экспорты 1/2, аудит и метрики |
+| label_studio/*_tasks.json, manifest.json | Задания, происхождение, авторы, лицензии |
+| reports/tables/ | Таблицы EDA и аудита |
 
-Сегментация: 0 — фон, 1 — кошка, 2 — собака; 255 — игнорируемая неопределённость исходного Oxford. В собственной разметке закрашиваются только животные, фон получается из незакрашенной области.
 
-## Синтетические отзывы
+## Итоговые данные
 
-Новый самостоятельный пайплайн: [генерация](notebooks/05_artificial_text_enrichment.ipynb) → [оценка качества и экспорт](notebooks/06_artificial_eda.ipynb). Схема отбора: генератор → SiEBERT/VADER → LLM для спорных случаев. Метрики и архив для ТЗ: перплексия DistilGPT-2, t-SNE, сравнение распределений и объём не менее 100% исходных 3000 записей. Данные не добавляются к исходному CSV автоматически; для последующего обучения используется `text_accepted.csv` со split=train.
+- Отзывы: 156 обработанных двумя людьми, 142 принятых (61 Negative, 81 Positive), 14 Skip исключены. Обогащённый набор: train 2222, validation 446, test 446.
+- Фото: два полных экспорта по 116 объектов; 115 валидных пар (64 Cat, 51 Dog). pet_092 исключён как игрушка: комментарий Toy вместо второй маски. Межаннотаторские IoU = 0.913159, Dice = 0.954239; это согласие людей, а не качество модели.
+- Обогащённая сегментация: train 3035, validation 729, test 3669. Ещё 32 строки excluded_* сохраняются для аудита и не используются в обучении.
+- Новые примеры добавлены только в train; нормализованные повторы текстов, файловые/RGB-дубликаты и pHash-кандидаты фотографий проверены.
 
-Для Colab предусмотрен движок `hf`: PyTorch/Transformers выполняют модель непосредственно на GPU Colab. Ollama/RustingStrata остаются доступными для локального запуска. Используются также pandas, NumPy, RapidFuzz, VADER, scikit-learn и matplotlib; зависимости Colab перечислены в `requirements-artificial-colab.txt`. Версии фактической среды и ревизии HF-моделей сохраняются с результатами.
+Манифесты для обучения: data/processed/enriched/sentiment.csv и pets.csv. Используйте только строки train/validation/test. Все пути в CSV заданы относительно корня проекта.
 
-Создать пакет для загрузки на Диск:
+Сегментация: 0 — фон, 1 — кошка, 2 — собака, 255 — ignore. Закрашивались только животные; незакрашенная область становится фоном. Итоговые маски новой партии находятся в data/processed/handmade/masks/full/agreement/: совпавшие пиксели сохраняются, разногласия получают 255. Обе исходные маски находятся рядом в annotator_1/ и annotator_2/. При обучении нужен `ignore_index=255`; маски масштабируются только nearest neighbour.
+
+Историческая разметка initial/fixed не заменена новой. Официальный test Oxford сохранён, включая семь дефектных полностью фоновых масок; семь таких масок из trainval исключены из итогового обучения. Другие ограничения и формулы — в [README аннотаций](label_studio/README.md).
+
+## Повторная упаковка
+
+После изменения данных сначала выполните ноутбук 03, затем:
 
 ```bash
-python scripts/package_artificial_text.py
+python scripts/data_archive.py pack --output deliverables/frameworks-coursework-data-v2.tar.gz
+python scripts/data_archive.py verify deliverables/frameworks-coursework-data-v2.tar.gz
 ```
 
-Подробные шаги запуска, соответствие требованиям и ограничения: [инструкция](docs/artificial-text-colab.md).
-
-Проверки логики без скачивания моделей:
-
-```bash
-python -m unittest discover -s tests -v
-```
+Упаковка обновляет data_archive.json; после повторной загрузки обновите download_url. Данные исключены из текущего Git-индекса и остаются на локальном диске. Файлы в прежних коммитах сохраняются: история Git не переписывалась.
