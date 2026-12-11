@@ -22,7 +22,7 @@
 
 ## Запуск в Colab
 
-1. В корне репозитория выполните `python scripts/package_artificial_text.py`. Получится `deliverables/artificial-text-colab.zip`. В него входят код исполнения, исходные TXT, подготовленное разбиение CSV и зависимости. Личный `config.py`, веса, кеши, Git и результаты экспериментов исключены.
+1. Сначала восстановите исходный архив данных по [README проекта](../README.md#2-скачивание-и-восстановление-данных). В корне репозитория выполните `python scripts/package_artificial_text.py`. Получится `deliverables/artificial-text-colab.zip`. В него входят код исполнения, исходные TXT, подготовленное разбиение CSV и зависимости. Личный `config.py`, веса, кеши, Git и результаты экспериментов исключены.
 2. Загрузите ZIP в `Мой диск/frameworks-coursework/`. Это пакет для запуска; архив итогового датасета будет создан отдельно.
 3. Загрузите `notebooks/05_artificial_text_enrichment.ipynb` в Colab, выберите GPU и выполняйте ячейки сверху вниз. Модель по умолчанию — `Qwen/Qwen2.5-3B-Instruct`, FP16. Она выполняется в самом Colab, доступ к localhost вашего компьютера не нужен.
 4. Результаты сохраняются в `Мой диск/frameworks-coursework/artificial-text-colab-v1/`. Веса загружаются во временный кеш `/content/artificial-model-cache`. После сброса среды веса потребуется скачать снова, а сохранённые результаты продолжатся с Диска.
@@ -36,9 +36,35 @@
 
 ## Локальный запуск
 
-Установите `requirements.txt` и `requirements-artificial.txt`. Скопируйте `notebooks/artificial/config.example.py` в игнорируемый `config.py`. Задайте локальные пути, выбранные модели и движок `rustingstrata`, `ollama` или `hf`. Для серверных движков сохраняются прежние вызовы API; для HF задаются ID модели, HF_DEVICE и HF_DTYPE. Локальный режим изображений продолжает использовать ComfyUI/SAM/YOLOE; текстовый HF-backend не заменяет vision-сервер.
+Сначала восстановите данные и подготовьте окружение по [README проекта](../README.md). Установите PyTorch под свою ОС и вычислительную платформу по [официальной инструкции](https://pytorch.org/get-started/locally/); он не входит в requirements-файлы локального запуска. Затем выполните из корня репозитория:
 
-При запуске 05 и 06 вне Colab блоки подключения Диска и распаковки пропускаются. Для первого запуска исходный ноутбук 01 должен подготовить `data/processed/sentiment_splits.csv`.
+```bash
+python -m pip install -r requirements-artificial.txt
+cp notebooks/artificial/config.example.py notebooks/artificial/config.py
+```
+
+Для текста с локальной HF-моделью замените соответствующие параметры в `config.py`:
+
+```python
+WORKSPACE = Path.home() / 'coursework-artificial-text-v1'
+TEXT_GENERATOR_ENGINE = 'hf'
+TEXT_GENERATOR_URL = ''
+TEXT_GENERATOR_MODEL = 'Qwen/Qwen2.5-3B-Instruct'
+VALIDATOR_ENGINE = 'hf'
+VALIDATOR_URL = ''
+VALIDATOR_MODEL = TEXT_GENERATOR_MODEL
+TEXT_TARGET = 3000
+TEXT_BATCH_SIZE = 32
+HF_DEVICE = 'cuda'
+HF_DTYPE = 'float16'
+USE_VISION_VALIDATOR = False
+```
+
+Проверьте GPU в этом окружении: `python -c "import torch; print(torch.cuda.is_available())"`. Для CPU используйте `HF_DEVICE = 'cpu'` и `HF_DTYPE = 'float32'`; полный запуск будет медленнее. Модели HF загружаются при запуске, для первого скачивания нужен интернет. Выполните ноутбуки 05 и 06 с одним и тем же конфигом; запуск Jupyter и выбор ядра описаны в README.
+
+При запуске вне Colab блоки подключения Диска и распаковки пропускаются. Требуется `data/processed/sentiment_splits.csv`: он входит в архив данных, а для его пересоздания выполните ноутбук 01. По умолчанию локальный кеш моделей находится в `WORKSPACE/cache/`, если не задан отдельный `CACHE_DIR`.
+
+Для серверного варианта задайте движок `rustingstrata` или `ollama`, адрес уже запущенного сервера и имя доступной на нём модели. Сохраняются прежние вызовы API. Режим изображений использует отдельный ComfyUI/SAM/YOLOE; текстовый HF-backend не заменяет vision-сервер.
 
 ## Как читать результаты
 
