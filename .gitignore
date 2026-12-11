@@ -6,6 +6,16 @@ data/raw/
 data/processed/pets_masks/
 .ipynb_checkpoints/
 
+# Local inference logs and downloaded model weights
+/strata-*.log
+/notebooks/mobileclip2_b.ts
+/notebooks/artificial/config.py
+/artificial-output/
+/coursework-artificial/
+/cache/
+*.safetensors
+*.gguf
+
 # Local services, exports and later review steps
 /.local-notes/
 /.label-studio-data/
