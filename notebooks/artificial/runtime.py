@@ -82,6 +82,36 @@ class ModelManager:
         self.active = None
         self.ready = False
         self.settings = cfg['resources']
+        self.loaded_role = None
+        self.hf = None
+
+    def resolve_role(self, role):
+        conf = self.cfg[role]
+        if conf.get('engine') != 'hf':
+            return
+        from .hf_backend import resolve_revision
+        if not conf.get('model'):
+            raise ValueError(f'Specify the Hugging Face model ID for {role}')
+        if not conf.get('revision_resolved'):
+            conf['revision'] = resolve_revision(conf['model'], conf.get('revision'))
+            conf['revision_resolved'] = True
+
+    def generate_hf(self, role, prompt, seed):
+        if self.active != role:
+            raise RuntimeError(f'{role} must run inside a managed stage')
+        if self.hf is None:
+            from .hf_backend import HFTextBackend
+            self.hf = HFTextBackend()
+        return self.hf.generate(self.cfg[role], prompt, seed)
+
+    def release_text_models(self):
+        if self.active is not None:
+            raise RuntimeError('Stop the active stage before releasing models')
+        if self.hf is not None:
+            self.hf.unload()
+        if self.loaded_role and self.cfg[self.loaded_role].get('engine') != 'hf':
+            self.unload(self.loaded_role)
+        self.loaded_role = None
 
     def request(self, role, method, path, **kwargs):
         conf = self.cfg[role]
@@ -112,7 +142,10 @@ class ModelManager:
 
     def unload(self, role):
         print(f'[memory] Releasing {role}', flush=True)
-        if role == 'validator' and self.cfg[role].get('engine', 'rustingstrata') == 'ollama':
+        if role in ('generator', 'validator') and self.cfg[role].get('engine') == 'hf':
+            if self.hf is not None:
+                self.hf.unload()
+        elif role in ('generator', 'validator') and self.cfg[role].get('engine', 'ollama' if role == 'generator' else 'rustingstrata') == 'ollama':
             target = self.cfg[role]['model']
             # Не выгружаем посторонние модели Ollama. Сопоставляем теги в том виде, в котором их вернул сервер.
             names = {m.get('name', m.get('model')) for m in self.ollama_models(role)}
@@ -123,7 +156,7 @@ class ModelManager:
             for name in names:
                 self.request(role, 'POST', '/api/generate', json={'model': name, 'keep_alive': 0, 'stream': False})
             self.wait(lambda: not self.ollama_models(role), 'Ollama model unload')
-        elif role == 'validator':
+        elif role in ('generator', 'validator'):
             result = self.request(role, 'POST', '/api/unload', json={}).json()
             if result.get('unloaded') is not True:
                 raise RuntimeError(f'RustingStrata did not confirm unload: {result}')
@@ -139,8 +172,15 @@ class ModelManager:
             self.wait(idle, 'ComfyUI idle after free', stable=self.settings['comfy_settle'])
         release_torch()
 
+    def shared_text_model(self):
+        def identity(role):
+            c = self.cfg[role]
+            return (c.get('engine'), c.get('url', '').rstrip('/').removesuffix('/v1'),
+                    c['model'], c.get('revision'), c.get('device'), c.get('dtype'))
+        return self.settings.get('keep_shared_text_model', False) and identity('generator') == identity('validator')
+
     def check_memory(self, role):
-        minimum = self.settings['minimum_gib']
+        minimum = 0 if role == 'siebert' or (role in ('generator', 'validator') and self.shared_text_model() and getattr(self, 'loaded_role', None) in ('generator', 'validator')) else self.settings['minimum_gib']
         def enough():
             gpu, ram = memory()
             return (gpu is None or gpu >= minimum) and ram >= 2
@@ -157,19 +197,33 @@ class ModelManager:
         if self.active is not None:
             raise RuntimeError(f'Active stage: {self.active}')
         required = set()
+        if 'text' in kinds: required.add('generator')
         if 'image' in kinds: required.add('flux')
-        if 'image' in kinds and self.cfg['use_vision_validator']: required.add('validator')
+        if ('text' in kinds and self.cfg['use_text_validator']) or ('image' in kinds and self.cfg['use_vision_validator']): required.add('validator')
         self.available = getattr(self, 'available', set())
         seen = set()
         for role in required:
-            engine = self.cfg[role].get('engine', 'rustingstrata') if role != 'flux' else 'flux'
+            engine = self.cfg[role].get('engine', 'ollama' if role == 'generator' else 'rustingstrata') if role != 'flux' else 'flux'
+            if engine == 'hf':
+                self.resolve_role(role)
+                self.available.add(role)
+                continue
             path = {'ollama': '/api/ps', 'rustingstrata': '/health', 'flux': '/queue'}[engine]
             self.request(role, 'GET', path)
             self.available.add(role)
             key = (engine, self.cfg[role]['url'].rstrip('/').removesuffix('/v1'))
             if key not in seen:
-                self.unload(role)
+                # On a fresh manager, an externally loaded model has unknown ownership/state.
+                # Unload it once; otherwise the first call waits for VRAM occupied by itself.
+                reuse = (set(kinds) == {'text'} and role in ('generator', 'validator')
+                         and self.shared_text_model() and self.loaded_role is not None)
+                if not reuse:
+                    self.unload(role)
                 seen.add(key)
+        if 'text' in kinds and not self.cfg.get('siebert_revision_resolved'):
+            from .hf_backend import resolve_revision
+            self.cfg['siebert_revision'] = resolve_revision(self.cfg['siebert'], self.cfg.get('siebert_revision'))
+            self.cfg['siebert_revision_resolved'] = True
         self.ready = True
         return 'Configured servers released; free memory: ' + memory_summary(*memory())
 
@@ -177,8 +231,24 @@ class ModelManager:
     def stage(self, role):
         if not self.ready or self.active is not None:
             raise RuntimeError('Resource manager is not ready or another stage is active.')
-        if role in ('validator', 'flux') and role not in self.available:
+        if role in ('generator', 'validator', 'flux') and role not in self.available:
             raise RuntimeError(f'{role} is not available in the prepared resource manager.')
+        if role == 'siebert' and memory()[1] < 2 and getattr(self, 'loaded_role', None) in ('generator', 'validator'):
+            print('[memory] Insufficient RAM for SiEBERT; unloading shared model', flush=True)
+            self.unload(self.loaded_role)
+            self.loaded_role = None
+        if role not in ('generator', 'validator', 'siebert') and getattr(self, 'loaded_role', None):
+            self.unload(self.loaded_role)
+            self.loaded_role = None
+        if role in ('generator', 'validator') and getattr(self, 'loaded_role', None):
+            old = self.loaded_role
+            def identity(r):
+                c = self.cfg[r]
+                return (c.get('engine'), c.get('url', '').rstrip('/').removesuffix('/v1'),
+                        c['model'], c.get('revision'), c.get('device'), c.get('dtype'))
+            if identity(old) != identity(role):
+                self.unload(old)
+                self.loaded_role = None
         self.check_memory(role)
         self.active = role
         error = None
@@ -191,9 +261,12 @@ class ModelManager:
             raise
         finally:
             try:
-                if role == 'validator':
-                    self.unload(role)
-                    self.loaded_role = None
+                if role in ('generator', 'validator'):
+                    if self.shared_text_model() and error is None:
+                        self.loaded_role = role
+                    else:
+                        self.unload(role)
+                        self.loaded_role = None
                 elif role == 'sam':
                     self.unload('flux')
                 else:

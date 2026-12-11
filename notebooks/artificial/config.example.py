@@ -1,21 +1,33 @@
-# Скопируйте этот файл в config.py и настройте пути и модели.
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 
-# Папка для результатов, кешей и локальных весов.
 WORKSPACE = Path.home() / 'coursework-artificial'
 
-# Если включена авторизация, задайте RUSTINGSTRATA_API_KEY в окружении.
-VALIDATOR_ENGINE = 'rustingstrata'  # rustingstrata или ollama
+VALIDATOR_ENGINE = 'rustingstrata'
 VALIDATOR_URL = 'url'
 VALIDATOR_MODEL = 'model'
 VALIDATOR_TEMPERATURE = 0.0
+KEEP_SHARED_TEXT_MODEL = True
 
-# ComfyUI. Экспортируйте FLUX workflow в API format и положите сюда (сейчас лежит flux3_api_workflow.json)
+TEXT_GENERATOR_ENGINE = 'rustingstrata'
+TEXT_GENERATOR_URL = VALIDATOR_URL
+TEXT_GENERATOR_MODEL = VALIDATOR_MODEL
+TEXT_TEMPERATURE = 0.9
+TEXT_TOP_P = 0.95
+TEXT_PROMPT_VERSION = 'conditional-original-v1'
+TEXT_GENERATOR_REVISION = None
+VALIDATOR_REVISION = None
+SIEBERT_REVISION = None
+HF_DEVICE = 'cuda'
+HF_DTYPE = 'float16'
+HF_MAX_INPUT_TOKENS = 1024
+TEXT_MAX_NEW_TOKENS = 192
+VALIDATOR_MAX_NEW_TOKENS = 128
+
 COMFY_URL = 'url'
 COMFY_WORKFLOW_PATH = ROOT / 'notebooks' / 'artificial' / 'flux3_api_workflow.json'
-# (ID ноды, имя входа). None: определить автоматически, если вход однозначен.
+
 COMFY_PROMPT = ('4', 'text')
 COMFY_SEED = None
 COMFY_WIDTH = None
@@ -24,33 +36,37 @@ COMFY_STEPS = None
 COMFY_CFG = None
 COMFY_OUTPUT_NODE = None
 
-# None: размеры из train, steps и CFG из workflow.
 IMAGE_WIDTH = None
 IMAGE_HEIGHT = None
 IMAGE_STEPS = None
 IMAGE_CFG = None
 
-# Чекпойнт SAM и файл весов YOLOE.
-SAM_MODEL_PATH = 'sam3.1_multiplex_fp16.safetensors'  # checkpoint в ComfyUI
-# Укажите абсолютный путь к локальным весам YOLOE.
+SAM_MODEL_PATH = 'sam3.1_multiplex_fp16.safetensors'
 YOLOE_MODEL_PATH = Path('/path/to/yoloe-26x-seg.pt')
+SIEBERT_MODEL = 'siebert/sentiment-roberta-large-english'
 
 # Проверка тональности и масок.
+SENTIMENT_CONFIDENCE = 0.90
+VADER_THRESHOLD = 0.05
 SAM_CONFIDENCE = 0.45
-SAM_REFINE_ITERATIONS = 0  # 0 быстрее, 2 точнее, но медленнее
+SAM_REFINE_ITERATIONS = 0
 YOLOE_CONFIDENCE = 0.40
 MASK_AGREEMENT_THRESHOLD = 0.80
-# Минимум спорных примеров для запуска валидатора; остаток проверяется в конце.
+
+TEXT_VALIDATOR_THRESHOLD = 200
 IMAGE_VALIDATOR_THRESHOLD = 42
-# None: размер исходного датасета; 'train': размер train; целое число: заданный объем.
+
+TEXT_TARGET = None
 IMAGE_TARGET = None
+TEXT_BATCH_SIZE = 500
 IMAGE_BATCH_SIZE = 100
 
+USE_TEXT_VALIDATOR = True
 USE_VISION_VALIDATOR = True
 
-# Распределение классов: original (как train) или balanced (равные классы).
+
 CLASS_DISTRIBUTION = 'original'
-YOUNG_ANIMAL_FRACTION = 0.20  # целевая доля котят/щенков в каждой породе; закрытые породы дополняются
-EDGE_FRACTION = 0.20  # доля сложных примеров
-CHECK_DUPLICATES = True  # поиск похожих примеров; точные дубликаты удаляются всегда
-SEED = 42  # None: случайный seed нового эксперимента
+YOUNG_ANIMAL_FRACTION = 0.20
+EDGE_FRACTION = 0.20
+CHECK_DUPLICATES = True
+SEED = 42

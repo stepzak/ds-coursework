@@ -1,0 +1,32 @@
+{
+  "stage": "full",
+  "objects": 116,
+  "paired_accepted": 115,
+  "excluded_any_skip": 0,
+  "foreground_macro_iou": 0.9131585102905687,
+  "foreground_macro_dice": 0.9542393963736624,
+  "per_class_mean": {
+    "background": {
+      "iou": 0.9695044952546957,
+      "dice": 0.9842057555352766
+    },
+    "cat": {
+      "iou": 0.9291165838458395,
+      "dice": 0.9631198886731482
+    },
+    "dog": {
+      "iou": 0.893132692495719,
+      "dice": 0.9430952491743079
+    }
+  },
+  "per_class_defined_objects": {
+    "background": 115,
+    "cat": 64,
+    "dog": 51
+  },
+  "pixel_agreement_mean": 0.9810884501130754,
+  "uncertain_fraction_pooled": 0.019373144422353137,
+  "aggregation": "mean over image/class pairs with nonempty union; both absent excluded",
+  "excluded_non_animal": 1,
+  "excluded_review_required": 0
+}

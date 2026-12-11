@@ -10,6 +10,11 @@ data/processed/pets_masks/
 /strata-*.log
 /notebooks/mobileclip2_b.ts
 /notebooks/artificial/config.py
+/artificial-output/
+/coursework-artificial/
+/cache/
+*.safetensors
+*.gguf
 
 # Local services, exports and later review steps
 /.local-notes/

@@ -1,0 +1,14 @@
+# PyTorch is supplied by the Colab GPU runtime; do not replace it here.
+numpy
+pandas
+Pillow
+requests
+rapidfuzz>=3,<4
+vaderSentiment==3.3.2
+transformers>=4.45,<5
+accelerate>=1,<2
+safetensors>=0.4
+huggingface_hub
+matplotlib
+scikit-learn
+psutil
