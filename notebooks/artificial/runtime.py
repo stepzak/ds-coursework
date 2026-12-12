@@ -220,7 +220,8 @@ class ModelManager:
                 if not reuse:
                     self.unload(role)
                 seen.add(key)
-        if 'text' in kinds and not self.cfg.get('siebert_revision_resolved'):
+        if ('text' in kinds and any(self.cfg[role].get('engine') == 'hf' for role in required if role in ('generator', 'validator'))
+                and not self.cfg.get('siebert_revision_resolved')):
             from .hf_backend import resolve_revision
             self.cfg['siebert_revision'] = resolve_revision(self.cfg['siebert'], self.cfg.get('siebert_revision'))
             self.cfg['siebert_revision_resolved'] = True
