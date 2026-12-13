@@ -56,6 +56,9 @@ def differences(old, new, prefix='', *, legacy=False, provisional=False):
     for key in sorted(old if legacy else old.keys() | new.keys()):
         name = f'{prefix}.{key}' if prefix else key
         a, b = old.get(key), new.get(key)
+        # Older local runs used this same prompt before it had a version field.
+        if key == 'text_prompt_version' and key not in old and b == 'conditional-original-v1':
+            continue
         if isinstance(a, dict) and isinstance(b, dict):
             result.extend(differences(a, b, name, legacy=legacy, provisional=provisional))
         elif key in ('model', 'revision', 'siebert_revision') and ((provisional and b is None) or (legacy and a is None)):
