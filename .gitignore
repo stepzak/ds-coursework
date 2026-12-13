@@ -47,3 +47,6 @@ data/processed/handmade/masks/
 /reports/tables/
 *.tar.gz
 *.zip
+/runs/
+/data/prepared/
+*.pt
