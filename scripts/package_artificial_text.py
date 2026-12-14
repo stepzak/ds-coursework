@@ -9,7 +9,7 @@ import zipfile
 def build(repo, destination):
     repo = Path(repo).resolve()
     destination = Path(destination).resolve()
-    paths = [repo / 'requirements-artificial-colab.txt', repo / 'data/processed/sentiment_splits.csv']
+    paths = [repo / 'requirements.txt', repo / 'requirements-artificial.txt', repo / 'data/processed/sentiment_splits.csv']
     paths += [p for p in [repo / 'data/sources.json', repo / 'docs/artificial-text-colab.md'] if p.is_file()]
     paths += sorted((repo / 'notebooks/artificial').glob('*.py'))
     paths += sorted((repo / 'data/raw/sentiment/sentiment labelled sentences').glob('*_labelled.txt'))
