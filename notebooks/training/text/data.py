@@ -9,8 +9,8 @@ import numpy as np
 import pandas as pd
 from sklearn.model_selection import StratifiedGroupKFold
 
-from .pets_training.data import Groups, read_parents, write_json
-from .small_data import SMALL_VARIANTS, small_real, small_variants
+from ..data_utils import Groups, read_parents, write_json
+from ..small_data import SMALL_VARIANTS, small_real, small_variants
 
 
 VARIANTS = ('R', 'R_H', 'R_S', 'R_H_S', 'R_S_control')

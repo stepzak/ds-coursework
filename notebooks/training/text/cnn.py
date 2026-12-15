@@ -11,9 +11,9 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import accuracy_score, confusion_matrix, f1_score, roc_auc_score
 
-from .pets_training.data import write_json
-from .pets_training.runner import ResourceMonitor, environment
-from .text_training_data import TEXT_CONDITIONS, VARIANTS, encode, perturb_text
+from ..data_utils import write_json
+from ..runtime import ResourceMonitor, environment
+from .data import TEXT_CONDITIONS, VARIANTS, encode, perturb_text
 
 
 def create_model(vocabulary_size, config):

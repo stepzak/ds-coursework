@@ -8,25 +8,11 @@ from PIL import Image
 from scipy.fft import dctn
 from sklearn.model_selection import StratifiedGroupKFold
 
-from . import VARIANTS
+from ..data_utils import Groups, read_parents, write_json
 from ..small_data import small_real, small_variants
 
 
-def write_json(path, value):
-    path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    def convert(item):
-        if isinstance(item, np.generic):
-            return item.item()
-        raise TypeError(type(item).__name__)
-    path.write_text(json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False, default=convert), encoding="utf-8")
-
-
-def read_parents(value):
-    result = json.loads(value)
-    if not isinstance(result, list) or any(not isinstance(x, str) or not x for x in result):
-        raise ValueError("parent_ids должен быть JSON-массивом непустых ID")
-    return result
+VARIANTS = ("R", "R_H", "R_S", "R_H_S")
 
 
 def read_extra(path, kind, root):
@@ -117,21 +103,6 @@ def inspect_pair(row):
             "empty_foreground": not np.isin(mask, [1, 2]).any(),
             "ignore_fraction": float((mask == 255).mean()),
             "has_cat": bool((mask == 1).any()), "has_dog": bool((mask == 2).any())}
-
-
-class Groups:
-    def __init__(self, ids):
-        self.parent = dict(zip(ids, ids))
-
-    def find(self, key):
-        while self.parent[key] != key:
-            self.parent[key] = self.parent[self.parent[key]]
-            key = self.parent[key]
-        return key
-
-    def union(self, a, b):
-        a, b = self.find(a), self.find(b)
-        self.parent[max(a, b)] = min(a, b)
 
 
 def audit_catalog(catalog, output, phash_threshold=6):

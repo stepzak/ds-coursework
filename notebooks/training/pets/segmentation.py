@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter
 
-from .data import write_json
+from ..data_utils import write_json
 
 
 CLASS_NAMES = ("background", "cat", "dog")

@@ -30,7 +30,7 @@ def grouped_plan(real):
 
 
 def run_length_pilot(ns, generate=False, reviewed=False, train=False):
-    from training.text_training_data import normalized
+    from training.text.data import normalized
 
     real, old, val = (ns[k] for k in ("real", "old", "validation"))
     old_sample = ns["old_sample"]
@@ -128,8 +128,8 @@ def run_length_pilot(ns, generate=False, reviewed=False, train=False):
 
     from sklearn.model_selection import StratifiedGroupKFold
     from sklearn.metrics import f1_score
-    from training.text_training import train_text, evaluate_text
-    from training.text_training_data import vocabulary
+    from training.text.cnn import train_text, evaluate_text
+    from training.text.data import vocabulary
 
     split = StratifiedGroupKFold(n_splits=2, shuffle=True, random_state=42)
     a, b = next(split.split(val, val.label, val.group))

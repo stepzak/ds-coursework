@@ -7,9 +7,9 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import FeatureUnion, make_pipeline
 
-from .small_data import SMALL_VARIANTS
-from .text_training import classification_scores, text_bootstrap
-from .text_training_data import TEXT_CONDITIONS, VARIANTS, perturb_text
+from ..small_data import SMALL_VARIANTS
+from .cnn import classification_scores, text_bootstrap
+from .data import TEXT_CONDITIONS, VARIANTS, perturb_text
 
 
 def fit_tfidf(frame, seed, characters=True):
