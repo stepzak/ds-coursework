@@ -10,6 +10,7 @@ import pandas as pd
 from sklearn.model_selection import StratifiedGroupKFold
 
 from .pets_training.data import Groups, read_parents, write_json
+from .small_data import SMALL_VARIANTS, small_real, small_variants
 
 
 VARIANTS = ('R', 'R_H', 'R_S', 'R_H_S', 'R_S_control')
@@ -133,10 +134,12 @@ def real_folds(frame, count, seed):
         yield train, validation
 
 
-def text_variants(catalog, train, seed):
+def text_variants(catalog, train, seed, small_train=None):
     linked = catalog.group.isin(set(train.group))
     independent = ~catalog.group.isin(set(catalog.loc[catalog.kind.eq("R"), "group"]))
     extras = catalog.loc[catalog.kind.ne("R") & catalog.excluded_reason.eq("") & (linked | independent)]
+    if small_train is not None:
+        return small_variants(train, extras, lambda frame: frame.label, seed + 100)
     human, synthetic = extras.loc[extras.kind.eq("H")], extras.loc[extras.kind.eq("S")]
     if human.empty or len(synthetic) < len(human):
         raise ValueError("Нужны допустимые H и S, причём S не меньше H для контроля объёма")
@@ -149,7 +152,7 @@ def save_text(path, frame):
     frame[["id", "text", "label", "source", "kind", "group"]].sort_values("id").to_csv(path, index=False)
 
 
-def plan_text(catalog, output, config, count=5, seed=42, baseline_only=False, final=False):
+def plan_text(catalog, output, config, count=5, seed=42, baseline_only=False, final=False, small_train=None):
     output = Path(output)
     output.mkdir(parents=True, exist_ok=True)
     serial = catalog.copy()
@@ -169,9 +172,10 @@ def plan_text(catalog, output, config, count=5, seed=42, baseline_only=False, fi
     save_text(output / "test.csv", test)
     pilot = output / "pilot"
     pilot.mkdir(exist_ok=True)
-    save_text(pilot / "R.csv", pool)
+    pilot_train = small_real(pool, small_train, seed)
+    save_text(pilot / "R.csv", pilot_train)
     save_text(pilot / "inner_validation.csv", pilot_validation)
-    write_json(pilot / "vocabulary.json", vocabulary(pool.text, config["maximum_vocabulary"], config["minimum_word_count"]))
+    write_json(pilot / "vocabulary.json", vocabulary(pilot_train.text, config["maximum_vocabulary"], config["minimum_word_count"]))
     folds = [(0, (pool, pilot_validation), None)] if final else [
         (fold, next(real_folds(outer_train, count, seed + fold + 1)), outer_eval)
         for fold, (outer_train, outer_eval) in enumerate(real_folds(pool, count, seed))]
@@ -182,9 +186,10 @@ def plan_text(catalog, output, config, count=5, seed=42, baseline_only=False, fi
         save_text(folder / "inner_validation.csv", validation)
         if evaluation is not None:
             save_text(folder / "evaluation.csv", evaluation)
+        train = small_real(train, small_train, seed + fold)
         vocab = vocabulary(train.text, config["maximum_vocabulary"], config["minimum_word_count"])
         write_json(folder / "vocabulary.json", vocab)
-        variants = {"R": train} if baseline_only else text_variants(catalog, train, seed + fold)
+        variants = {"R": train} if baseline_only else text_variants(catalog, train, seed + fold, small_train)
         for name, part in variants.items():
             for heldout in (validation, test, evaluation):
                 if heldout is not None and set(part.group) & set(heldout.group):
@@ -197,7 +202,8 @@ def plan_text(catalog, output, config, count=5, seed=42, baseline_only=False, fi
     result = pd.DataFrame(rows)
     result.to_csv(output / "plan.csv", index=False)
     write_json(output / "protocol.json", {"seed": seed, "n_splits": count, "final": final,
-                                         "variants": ["R"] if baseline_only else list(VARIANTS),
+                                         "variants": ["R"] if baseline_only else list(VARIANTS if small_train is None else SMALL_VARIANTS),
+                                         **({"small_train": small_train} if small_train is not None else {}),
                                          "selection": "inner validation macro-F1, tie broken by loss",
                                          "pilot_validation": "original EDA validation, excluded from all outer CV folds",
                                          "vocabulary": "common original R train only; fixed across variants"})

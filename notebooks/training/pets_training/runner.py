@@ -326,6 +326,9 @@ def final_evaluation(config, plans, prepared, results, seed=42, resume=False, va
     table = pd.DataFrame(rows)
     table.to_csv(results / "test_summary.csv", index=False)
     pairs = [("R", variant) for variant in variants if variant != "R"] + [("R_H", "R_H_S"), ("R_S", "R_H_S")]
+    protocol = plans / "protocol.json"
+    if protocol.is_file() and json.loads(protocol.read_text(encoding="utf-8")).get("small_train") is not None:
+        pairs.append(("R_H", "R_S"))
     intervals = []
     for reference, candidate in pairs:
         if reference not in variants or candidate not in variants:

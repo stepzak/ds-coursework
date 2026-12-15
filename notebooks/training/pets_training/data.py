@@ -9,6 +9,7 @@ from scipy.fft import dctn
 from sklearn.model_selection import StratifiedGroupKFold
 
 from . import VARIANTS
+from ..small_data import small_real, small_variants
 
 
 def write_json(path, value):
@@ -198,9 +199,14 @@ def eligible_extras(frame, train):
     return frame.loc[(extra | independent) & ~frame.empty_foreground].copy()
 
 
-def variants_for(frame, train):
+def variants_for(frame, train, small_train=None, seed=42):
     train = train.loc[~train.empty_foreground].copy()
+    train = small_real(train, small_train, seed)
     extra = eligible_extras(frame, train)
+    if small_train is not None:
+        def classes(part):
+            return part.has_cat.astype(int) + 2 * part.has_dog.astype(int)
+        return small_variants(train, extra, classes, seed + 100)
     human = extra.loc[extra.kind.eq("H")]
     synthetic = extra.loc[extra.kind.eq("S")]
     if human.empty or synthetic.empty:
@@ -227,7 +233,7 @@ def development_parts(frame):
     return pool, validation
 
 
-def make_plans(frame, output, n_splits=5, seed=42, require_extras=True):
+def make_plans(frame, output, n_splits=5, seed=42, require_extras=True, small_train=None):
     output = Path(output)
     output.mkdir(parents=True, exist_ok=True)
     pool, pilot_validation = development_parts(frame)
@@ -235,7 +241,7 @@ def make_plans(frame, output, n_splits=5, seed=42, require_extras=True):
     save_partition(output / "test.csv", test)
     pilot = output / "pilot"
     pilot.mkdir(exist_ok=True)
-    save_partition(pilot / "R.csv", pool.loc[~pool.empty_foreground])
+    save_partition(pilot / "R.csv", small_real(pool.loc[~pool.empty_foreground], small_train, seed))
     save_partition(pilot / "inner_validation.csv", pilot_validation)
     summaries = []
     for fold, (outer_train, outer_eval) in enumerate(checked_folds(pool, n_splits, seed)):
@@ -244,7 +250,8 @@ def make_plans(frame, output, n_splits=5, seed=42, require_extras=True):
         folder.mkdir(exist_ok=True)
         save_partition(folder / "inner_validation.csv", inner_val)
         save_partition(folder / "evaluation.csv", outer_eval)
-        variants = variants_for(frame, inner_train) if require_extras else {"R": inner_train.loc[~inner_train.empty_foreground]}
+        variants = (variants_for(frame, inner_train, small_train, seed + fold) if require_extras
+                    else {"R": small_real(inner_train.loc[~inner_train.empty_foreground], small_train, seed + fold)})
         for variant, train in variants.items():
             for evaluation in (inner_val, outer_eval, test):
                 if set(train.group) & set(evaluation.group):
@@ -258,17 +265,25 @@ def make_plans(frame, output, n_splits=5, seed=42, require_extras=True):
     summary.to_csv(output / "plan.csv", index=False)
     write_json(output / "protocol.json", {"seed": seed, "n_splits": n_splits,
                                          "variants": list(VARIANTS if require_extras else ["R"]),
+                                         **({"small_train": small_train} if small_train is not None else {}),
                                          "test_rows": len(test), "selection": "Ultralytics fitness on inner validation",
                                          "pilot_validation": "original EDA validation, excluded from all outer CV folds",
                                          "budget": "fixed epochs; actual optimizer steps and time are logged"})
     return summary
 
 
-def make_final_plans(frame, output, n_splits=5, seed=42):
+def make_final_plans(frame, output, n_splits=5, seed=42, small_train=None):
     output = Path(output)
     output.mkdir(parents=True, exist_ok=True)
     train, validation = development_parts(frame)
     save_partition(output / "inner_validation.csv", validation)
-    save_partition(output / "test.csv", frame.loc[frame.role.eq("test")])
-    for variant, part in variants_for(frame, train).items():
+    test = frame.loc[frame.role.eq("test")]
+    save_partition(output / "test.csv", test)
+    parts = variants_for(frame, train, small_train, seed)
+    for variant, part in parts.items():
+        if small_train is not None and set(part.group) & (set(validation.group) | set(test.group)):
+            raise ValueError("Small final photo series overlaps evaluation groups")
         save_partition(output / f"{variant}.csv", part)
+    if small_train is not None:
+        write_json(output / "protocol.json", {"small_train": small_train, "seed": seed,
+                                              "variants": list(parts), "test_rows": len(test)})

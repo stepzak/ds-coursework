@@ -7,6 +7,7 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import FeatureUnion, make_pipeline
 
+from .small_data import SMALL_VARIANTS
 from .text_training import classification_scores, text_bootstrap
 from .text_training_data import TEXT_CONDITIONS, VARIANTS, perturb_text
 
@@ -55,8 +56,11 @@ def run_tfidf(plans, final_plans, output, textcnn_final=None):
     protocol = json.loads((plans / "protocol.json").read_text(encoding="utf-8"))
     final_protocol = json.loads((final_plans / "protocol.json").read_text(encoding="utf-8"))
     seed = protocol["seed"]
-    if tuple(protocol["variants"]) != VARIANTS or tuple(final_protocol["variants"]) != VARIANTS:
-        raise ValueError("TF-IDF expects the five text variants, including the volume control")
+    variants = tuple(protocol["variants"])
+    small_train = protocol.get("small_train")
+    expected = VARIANTS if small_train is None else SMALL_VARIANTS
+    if variants != expected or tuple(final_protocol["variants"]) != variants or final_protocol.get("small_train") != small_train:
+        raise ValueError("TF-IDF expects the same variant list and budget for CV and final")
     if seed != final_protocol["seed"] or protocol["final"] or not final_protocol["final"]:
         raise ValueError("Expected matching CV and final text protocols")
 
@@ -66,7 +70,7 @@ def run_tfidf(plans, final_plans, output, textcnn_final=None):
     for fold in range(protocol["n_splits"]):
         folder = plans / f"fold_{fold}"
         evaluation = read_split(folder / "evaluation.csv")
-        for variant in VARIANTS:
+        for variant in variants:
             train = read_split(folder / f"{variant}.csv")
             no_overlap(train, evaluation)
             model, seconds = fit_tfidf(train, seed + fold)
@@ -85,7 +89,7 @@ def run_tfidf(plans, final_plans, output, textcnn_final=None):
     final_seed = seed + 1000
     validation = read_split(final_plans / "inner_validation.csv")
     fits = {}
-    for variant in VARIANTS:
+    for variant in variants:
         frame = read_split(final_plans / f"{variant}.csv")
         no_overlap(frame, validation)
         fits[variant] = (*fit_tfidf(frame, final_seed), frame)
@@ -111,7 +115,7 @@ def run_tfidf(plans, final_plans, output, textcnn_final=None):
         final_ledgers[variant, condition].to_csv(output / f"pred_{variant}_{condition}.csv", index=False)
     intervals = []
     baseline_path = output / "pred_R_clean.csv"
-    for variant in VARIANTS:
+    for variant in variants:
         candidate = output / f"pred_{variant}_clean.csv"
         if variant != "R":
             intervals.append(dict(contrast=f"TFIDF {variant} minus TFIDF R",
@@ -120,6 +124,10 @@ def run_tfidf(plans, final_plans, output, textcnn_final=None):
             reference = Path(textcnn_final) / variant / "test/clean/predictions.csv"
             intervals.append(dict(contrast=f"TFIDF {variant} minus TextCNN {variant}",
                                   **text_bootstrap(reference, candidate, samples=2000, seed=final_seed)))
+    if small_train is not None:
+        intervals.append(dict(contrast="TFIDF R_S minus TFIDF R_H",
+                              **text_bootstrap(output / "pred_R_H_clean.csv", output / "pred_R_S_clean.csv",
+                                               samples=2000, seed=final_seed)))
     for name, frame in (("cv_fold_metrics", cv), ("cv_summary", summary), ("cv_predictions", predictions),
                         ("final_test", final), ("paired_intervals", pd.DataFrame(intervals))):
         frame.to_csv(output / f"{name}.csv", index=False)

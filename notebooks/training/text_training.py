@@ -344,8 +344,10 @@ def summarize_text_cv(results, plans):
 def final_text(config, plans, results, seed=42, resume=False):
     plans, results = Path(plans), Path(results)
     test = pd.read_csv(plans / "test.csv", keep_default_na=False)
+    protocol = json.loads((plans / "protocol.json").read_text(encoding="utf-8"))
+    variants = tuple(protocol["variants"])
     rows = []
-    for variant in VARIANTS:
+    for variant in variants:
         destination = results / variant
         checkpoint = train_text(config, plans, variant, destination, seed=seed, resume=resume)
         experiment = json.loads((destination / "experiment.json").read_text(encoding="utf-8"))
@@ -362,9 +364,13 @@ def final_text(config, plans, results, seed=42, resume=False):
                          **experiment["resources"]})
     table = pd.DataFrame(rows)
     table.to_csv(results / "test_summary.csv", index=False)
-    pairs = [("R", name) for name in VARIANTS if name != "R"] + [("R_H", "R_S_control"), ("R_H", "R_H_S"), ("R_S", "R_H_S")]
+    equal_budget_s = "R_S" if protocol.get("small_train") is not None else "R_S_control"
+    pairs = [("R", name) for name in variants if name != "R"]
+    pairs += [("R_H", equal_budget_s), ("R_H", "R_H_S"), ("R_S", "R_H_S")]
     intervals = []
     for reference, candidate in pairs:
+        if reference not in variants or candidate not in variants:
+            continue
         paths = [results / name / "test/clean/predictions.csv" for name in (reference, candidate)]
         intervals.append({"reference": reference, "candidate": candidate,
                           **text_bootstrap(*paths, samples=config["bootstrap_samples"], seed=seed)})
