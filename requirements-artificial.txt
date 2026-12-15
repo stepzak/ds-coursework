@@ -6,3 +6,4 @@ transformers>=4.45,<5
 accelerate>=1,<2
 safetensors>=0.4
 huggingface_hub
+torch-fidelity==0.4.0
