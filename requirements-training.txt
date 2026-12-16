@@ -1,0 +1,3 @@
+-r requirements.txt
+contourpy>=1.3,<2
+jupyterlab>=4,<5

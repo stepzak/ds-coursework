@@ -90,6 +90,14 @@ class CorruptSamImage(Exception):
 CLASSES = ['cat', 'dog']
 FILES = {'amazon':'amazon_cells_labelled.txt','imdb':'imdb_labelled.txt','yelp':'yelp_labelled.txt'}
 
+def display_reason(reason):
+    return {
+        'arbiter': 'validator',
+        'arbiter_reject': 'validator_reject',
+        'arbiter_invalid': 'validator_invalid',
+    }.get(reason, reason)
+
+
 def normalize(text):
     s = unicodedata.normalize('NFC', text).casefold()
     return ' '.join(''.join(' ' if unicodedata.category(c).startswith('P') else c for c in s).split())
@@ -399,7 +407,8 @@ class PipelineCore:
 
     def log_summary(self, kind, records):
         states = Counter(r['status'] for r in records)
-        reasons = Counter(r.get('reason', 'unknown') for r in records if r['status'] == 'rejected')
+        reasons = Counter(display_reason(r.get('reason', 'unknown'))
+                          for r in records if r['status'] == 'rejected')
         log(f'[{kind}] Summary: accepted={states["accepted"]}, rejected={states["rejected"]}, pending validation={states["pending"]}, in progress={states["generated"]}')
         if reasons: log(f'[{kind}] Rejection reasons: {dict(reasons)}')
         if kind == 'image':
