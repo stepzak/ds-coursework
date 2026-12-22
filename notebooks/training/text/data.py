@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 from sklearn.model_selection import StratifiedGroupKFold
 
-from ..data_utils import Groups, read_parents, write_json
+from ..data_utils import Groups, make_equal_budget_plans, read_parents, write_json
 from ..small_data import SMALL_VARIANTS, small_real, small_variants
 
 
@@ -232,3 +232,7 @@ def perturb_text(text, condition, seed, image_id):
         return word[:index] + word[index + 1] + word[index] + word[index + 2:]
 
     return re.sub(r"[A-Za-z]+", change, text)
+
+
+def plan_equal_budget(cv, final, output):
+    return make_equal_budget_plans(cv, final, output, text=True)

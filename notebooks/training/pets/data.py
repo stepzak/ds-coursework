@@ -8,7 +8,7 @@ from PIL import Image
 from scipy.fft import dctn
 from sklearn.model_selection import StratifiedGroupKFold
 
-from ..data_utils import Groups, read_parents, write_json
+from ..data_utils import Groups, make_equal_budget_plans, read_parents, write_json
 from ..small_data import small_real, small_variants
 
 
@@ -258,3 +258,7 @@ def make_final_plans(frame, output, n_splits=5, seed=42, small_train=None):
     if small_train is not None:
         write_json(output / "protocol.json", {"small_train": small_train, "seed": seed,
                                               "variants": list(parts), "test_rows": len(test)})
+
+
+def plan_equal_budget(cv, final, output, prepared):
+    return make_equal_budget_plans(cv, final, output, audit=prepared)

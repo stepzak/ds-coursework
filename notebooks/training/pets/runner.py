@@ -11,7 +11,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from ..data_utils import write_json
+from ..data_utils import EQUAL_BUDGET_VARIANTS, write_json
 from ..runtime import ResourceMonitor, environment
 from .data import VARIANTS
 from .segmentation import CONDITIONS, evaluate, materialize_split, paired_bootstrap
@@ -42,7 +42,7 @@ def train_experiment(config, plan_folder, variant, prepared, destination, seed=4
     import torch
     from ultralytics import YOLO
 
-    if variant not in VARIANTS:
+    if variant not in VARIANTS + EQUAL_BUDGET_VARIANTS:
         raise ValueError(f"Неизвестный вариант {variant}")
     if not torch.cuda.is_available():
         raise RuntimeError("CUDA недоступна. Установите CUDA-сборку PyTorch и проверьте драйвер NVIDIA")
@@ -245,7 +245,8 @@ def summarize_cv(results, plans):
 def final_evaluation(config, plans, prepared, results, seed=42, resume=False, variants=VARIANTS):
     plans, results = Path(plans), Path(results)
     variants = tuple(variants)
-    if "R" not in variants or len(variants) != len(set(variants)) or set(variants) - set(VARIANTS):
+    if (("R" not in variants and set(variants) != set(EQUAL_BUDGET_VARIANTS))
+            or len(variants) != len(set(variants)) or set(variants) - set(VARIANTS + EQUAL_BUDGET_VARIANTS)):
         raise ValueError("Invalid final comparison variants")
     test = pd.read_csv(plans / "test.csv")
     rows = []

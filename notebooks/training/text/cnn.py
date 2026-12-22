@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import accuracy_score, confusion_matrix, f1_score, roc_auc_score
 
-from ..data_utils import write_json
+from ..data_utils import EQUAL_BUDGET_VARIANTS, write_json
 from ..runtime import ResourceMonitor, environment
 from .data import TEXT_CONDITIONS, VARIANTS, encode, perturb_text
 
@@ -111,7 +111,7 @@ def train_text(config, plan_folder, variant, destination, seed=42, resume=False)
 
     if not torch.cuda.is_available() or not config["device"].startswith("cuda"):
         raise RuntimeError("Запускайте обучение в CUDA-окружении на компьютере с RTX 3060 Ti")
-    if variant not in VARIANTS:
+    if variant not in VARIANTS + EQUAL_BUDGET_VARIANTS:
         raise ValueError(variant)
     plan_folder, destination = Path(plan_folder), Path(destination)
     train = pd.read_csv(plan_folder / f"{variant}.csv", keep_default_na=False)
