@@ -1,4 +1,3 @@
-"""Package the text runner and its inputs for Colab; excludes local config/weights/results."""
 import argparse
 import hashlib
 import json
@@ -36,7 +35,7 @@ def build(repo, destination):
 
 
 if __name__ == '__main__':
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description="Package the text runner and its inputs for Colab; excludes local config/weights/results.")
     parser.add_argument('--output', type=Path, default=None)
     args = parser.parse_args()
     repo = Path(__file__).resolve().parents[1]
